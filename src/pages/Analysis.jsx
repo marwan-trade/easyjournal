@@ -1,9 +1,13 @@
-import { useState } from 'react';
 import { tradesOf } from '../store.js';
-import { PERIODS, periodRange, shiftAnchor, inPeriod, periodLabel, todayISO } from '../core/domain/period.js';
 import { summarize } from '../core/domain/stats.js';
+import { applyFilter, activeChips } from '../core/domain/filter.js';
+import { pairSlots } from '../core/domain/compare.js';
 import { money, signClass, formatNumber, formatPercent } from '../format.js';
 import { RateBars, Empty } from '../components/shared.jsx';
+import { useFilter } from '../components/useFilter.js';
+import JournalFilters from '../components/JournalFilters.jsx';
+import Evolution from '../components/Evolution.jsx';
+import { CurvesCard, RingsCard, HeatCard } from '../components/Compare.jsx';
 
 function Breakdown({ title, rows, settings, labelOf, i }) {
   if (!rows.length) return null;
@@ -19,39 +23,21 @@ function Breakdown({ title, rows, settings, labelOf, i }) {
   );
 }
 
-/** Choix de la période analysée : jour, semaine, mois, année ou tout, avec précédent / suivant. */
-function PeriodBar({ kind, setKind, anchor, setAnchor, count }) {
-  const isAll = kind === 'all';
-  const today = todayISO();
-  return (
-    <section className="card periodbar" style={{ '--i': 0 }}>
-      <div className="seg sm" role="group" aria-label="Période">
-        {PERIODS.map(([k, l]) => <button key={k} type="button" className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => { setKind(k); if (k !== 'all' && !anchor) setAnchor(today); }}>{l}</button>)}
-      </div>
-      <div className="pnavbar">
-        <button type="button" className="btn" disabled={isAll} onClick={() => setAnchor(shiftAnchor(kind, anchor, -1))} aria-label="Période précédente">‹</button>
-        <div className="plabel" aria-live="polite"><b>{periodLabel(kind, anchor)}</b><small>{count} trade{count > 1 ? 's' : ''}</small></div>
-        <button type="button" className="btn" disabled={isAll} onClick={() => setAnchor(shiftAnchor(kind, anchor, 1))} aria-label="Période suivante">›</button>
-        <button type="button" className="btn" disabled={isAll || periodRange(kind, anchor).from === periodRange(kind, today).from} onClick={() => setAnchor(today)}>Aujourd'hui</button>
-      </div>
-    </section>
-  );
-}
-
-export default function Analysis({ state }) {
+export default function Analysis({ state, onEdit }) {
   const { settings } = state;
-  const [kind, setKind] = useState('all');
-  const [anchor, setAnchor] = useState(() => todayISO());
+  const [f, setF] = useFilter('afilter', settings.mode);
   const all = tradesOf(settings.mode);
-  const range = periodRange(kind, anchor);
-  const trades = all.filter((t) => inPeriod(t.date, range));
-  const cap = settings.initialCapital[settings.mode] || 0;
-  const s = summarize(trades, settings, cap);
   if (!all.length) return <Empty title="Pas encore d'analyse" text="Termine quelques trades pour voir tes statistiques ici." />;
-  const bar = <PeriodBar kind={kind} setKind={setKind} anchor={anchor} setAnchor={setAnchor} count={trades.length} />;
-  if (!s.completed) return <>{bar}<Empty title="Rien à analyser sur cette période" text={trades.length ? 'Les trades de cette période ne sont pas encore terminés.' : 'Aucun trade à cette date. Change de période avec les flèches ou choisis « Tout ».'} /></>;
+  const trades = applyFilter(all, f);
+  const cap = settings.initialCapital[settings.mode] || 0;
+  const filtered = activeChips(f).length > 0;
+  const s = summarize(trades, settings, filtered ? 0 : cap); // avec un filtre, la courbe part de 0 : ce n'est plus le capital
+  const slots = pairSlots(all);
+  const shared = { trades, settings, slots, noDeposit: !(cap > 0) };
+  const bar = <JournalFilters all={all} f={f} setF={setF} settings={settings} />;
+  if (!s.completed) return <div className="jpage">{bar}<Empty title="Rien à analyser avec ces filtres" text={trades.length ? 'Ces trades ne sont pas encore terminés.' : 'Aucun trade ne correspond. Enlève un filtre ou change de période.'} /></div>;
   return (
-    <>
+    <div className="jpage">
       {bar}
       <section className="grid kpis">
         <div className="card" style={{ '--i': 0 }}><div className="k">Espérance (argent)</div><div className={`v ${signClass(s.money.expectancy)}`}>{s.money.expectancy === null ? '—' : money(s.money.expectancy, settings, { sign: true })}</div><div className="sub">par trade</div></div>
@@ -61,6 +47,12 @@ export default function Analysis({ state }) {
         <div className="card" style={{ '--i': 4 }}><div className="k">Pire série</div><div className="v loss">{s.streaks.maxLoss}</div><div className="sub">perdants d'affilée</div></div>
         <div className="card" style={{ '--i': 5 }}><div className="k">R moyen</div><div className="v">{s.r.expectancy === null ? '—' : formatNumber(s.r.expectancy, { digits: 2, sign: true })}</div><div className="sub">{s.r.count ? `sur ${s.r.count} trade(s) avec risque` : 'renseigne le risque'}</div></div>
       </section>
+      <Evolution trades={trades} curves={s.curves} settings={settings} noDeposit={!(cap > 0)} onSelect={onEdit} moneyLabel={filtered ? 'Gain cumulé' : 'Capital'} />
+      <div className="cmpstack">
+        <CurvesCard {...shared} i={6} />
+        <RingsCard {...shared} i={7} />
+        <HeatCard {...shared} i={8} />
+      </div>
       <section className="grid half">
         <Breakdown i={6} title="Par scénario" rows={s.byScenario} settings={settings} />
         <Breakdown i={7} title="Par confirmation" rows={s.byTimeframe} settings={settings} />
@@ -76,6 +68,6 @@ export default function Analysis({ state }) {
           ))}
         </div>
       </section>
-    </>
+    </div>
   );
 }

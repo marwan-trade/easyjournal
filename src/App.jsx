@@ -22,7 +22,7 @@ import { backupDue, downloadBackup } from './components/backup.js';
 const ROUTES = [
   { path: '/', title: 'Tableau de bord', short: 'Accueil', icon: '▦', Page: Dashboard },
   { path: '/trades', title: 'Journal', icon: '☰', Page: Journal, wide: true },
-  { path: '/analysis', title: 'Analyse', icon: '▥', Page: Analysis },
+  { path: '/analysis', title: 'Analyse', icon: '▥', Page: Analysis, wide: true },
   { path: '/ideas', title: 'Idées', icon: '✦', Page: Ideas },
   { path: '/settings', title: 'Paramètres', short: 'Réglages', icon: '⚙', Page: Settings },
   { path: '/profile', title: 'Profil', icon: '◉', Page: Profile, hidden: true },

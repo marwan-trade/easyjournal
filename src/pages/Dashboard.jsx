@@ -1,12 +1,10 @@
-import { useState } from 'react';
 import { tradesOf } from '../store.js';
 import { summarize } from '../core/domain/stats.js';
 import { MODE_LABELS } from '../core/domain/trade.js';
 import { effectivePnl, realBalance } from '../core/domain/money.js';
 import { money, signClass, formatNumber, formatPercent, shortDate } from '../format.js';
 import CountUp from '../components/CountUp.jsx';
-import LineChart from '../components/LineChart.jsx';
-import PairCharts from '../components/PairCharts.jsx';
+import Evolution from '../components/Evolution.jsx';
 import { ResultPill, RateBars, Empty, pipsText } from '../components/shared.jsx';
 
 export default function Dashboard({ state, onNew, onEdit }) {
@@ -14,7 +12,6 @@ export default function Dashboard({ state, onNew, onEdit }) {
   const trades = tradesOf(settings.mode);
   const cap = settings.initialCapital[settings.mode] || 0;
   const s = summarize(trades, settings, cap); // calcul léger : recalculé à chaque changement de l'état
-  const [chosen, setChosen] = useState(null);
   const shown = realBalance(trades, cap); // argent actuel = dépôt + gains − pertes réels (même calcul que l'Excel)
   const net = shown - cap;
   const banner = (
@@ -29,20 +26,12 @@ export default function Dashboard({ state, onNew, onEdit }) {
   );
   if (trades.length === 0) return <>{banner}<Empty title="Ton journal est vide" text="Ajoute ton premier trade ou importe ton Excel depuis les paramètres." action="Ajouter un trade" onAction={onNew} importLink /></>;
 
-  // Courbe par défaut : la première qui a assez de points (argent, puis pips, puis +1/−1).
-  const tab = chosen ?? ['money', 'pips', 'outcome'].find((k) => s.curves[k === 'money' ? 'equity' : k].length > 1) ?? 'outcome';
-  const setTab = setChosen;
   const dd = s.money.drawdown;
   const noDeposit = !(cap > 0); // sans dépôt : aucun montant d'argent n'est affiché
   // Trades terminés sans pips ni solde : leur gain/perte compte 0 $, donc perte, profit factor et drawdown sont incomplets.
   const missing = Math.max(0, s.money.coverage.of - s.money.coverage.with);
 
   const fmtInt = (v) => formatNumber(v, { digits: 2 });
-  const series = {
-    money: { pts: s.curves.equity, fy: (v) => money(v, settings, { digits: 0 }), label: 'Capital' },
-    pips: { pts: s.curves.pips, fy: (v) => formatNumber(v, { digits: 0, sign: true }), label: 'Pips cumulés' },
-    outcome: { pts: s.curves.outcome, fy: (v) => formatNumber(v, { digits: 0, sign: true }), label: 'Gagnants moins perdants' },
-  }[tab];
   const recent = [...trades].sort((a, b) => (a.date === b.date ? b.createdAt - a.createdAt : a.date < b.date ? 1 : -1)).slice(0, 5);
 
   return (
@@ -71,17 +60,7 @@ export default function Dashboard({ state, onNew, onEdit }) {
           <div className="sub">{missing > 0 && !noDeposit ? 'incomplet : montants manquants' : dd?.pct != null ? `${formatPercent(dd.pct, 1)} du sommet` : s.open ? `${s.open} trade(s) en cours` : ' '}</div></div>
       </section>
 
-      <section className="feature" style={{ '--i': 5 }}>
-      <div className="card flat">
-          <div className="card-head"><h2>Évolution</h2>
-            <div className="seg sm" role="group" aria-label="Type de courbe">
-              {[['money', 'Argent'], ['pips', 'Pips'], ['outcome', '+1 / −1']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
-            </div></div>
-          <LineChart key={tab} points={series.pts} formatY={series.fy} label={series.label} onSelect={onEdit} />
-          <p className="chart-hint">Clique sur un point pour ouvrir le trade correspondant.</p>
-          <PairCharts trades={trades} settings={settings} kind={tab} formatY={tab === 'money' ? (v) => money(v, settings, { digits: 2, sign: true }) : series.fy} noDeposit={noDeposit} onSelect={onEdit} />
-        </div>
-      </section>
+      <Evolution trades={trades} curves={s.curves} settings={settings} noDeposit={noDeposit} onSelect={onEdit} />
 
       <section className="grid two">
         <div className="card" style={{ '--i': 6 }}>

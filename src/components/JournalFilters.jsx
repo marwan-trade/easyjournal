@@ -53,7 +53,7 @@ export default function JournalFilters({ all, f, setF, settings }) {
   const remove = (s) => { saveSettings({ savedFilters: settings.savedFilters.filter((x) => x.id !== s.id) }); toast(`Filtre « ${s.name} » supprimé. Tes trades ne changent pas.`); };
 
   return (
-    <section className="jf" aria-label="Filtres du journal">
+    <section className="jf" aria-label="Filtres">
       {open && <div className="jfall" id="jf-all">
       <div className="jfbar">
         <button type="button" className="btn fold" aria-expanded={cal} aria-controls="jf-cal" onClick={() => { write('easyjournal.jcal', cal ? '0' : '1'); setCal(!cal); }}><i aria-hidden="true">▾</i>Calendrier</button>

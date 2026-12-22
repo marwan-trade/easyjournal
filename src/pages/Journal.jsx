@@ -6,17 +6,13 @@ import { money, signClass, shortDate, formatNumber } from '../format.js';
 import { ResultPill, Empty, pipsText } from '../components/shared.jsx';
 import ShotViewer from '../components/ShotViewer.jsx';
 import JournalFilters from '../components/JournalFilters.jsx';
-import { EMPTY_FILTER, applyFilter, normalizeFilter } from '../core/domain/filter.js';
-
-// Les filtres restent en place quand on change de page (jusqu'à la fermeture de l'onglet), séparément pour Réel et Backtest.
-const keyOf = (mode) => `easyjournal.jfilter.${mode}`;
-const load = (mode) => { try { return normalizeFilter(JSON.parse(sessionStorage.getItem(keyOf(mode)))); } catch { return EMPTY_FILTER; } };
+import { useFilter } from '../components/useFilter.js';
+import { EMPTY_FILTER, applyFilter } from '../core/domain/filter.js';
 
 export default function Journal({ state, onNew, onEdit }) {
   const { settings } = state;
   const all = tradesOf(settings.mode);
-  const [f, setFilter] = useState(() => load(settings.mode));
-  const setF = (next) => { try { sessionStorage.setItem(keyOf(settings.mode), JSON.stringify(next)); } catch { /* ignoré */ } setFilter(next); };
+  const [f, setF] = useFilter('jfilter', settings.mode);
   const [shot, setShot] = useState(null);
   const rows = applyFilter(all, f)
     .sort((a, b) => (a.date === b.date ? b.createdAt - a.createdAt : a.date < b.date ? 1 : -1));
