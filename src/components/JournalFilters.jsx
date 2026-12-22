@@ -29,6 +29,10 @@ export default function JournalFilters({ all, f, setF, settings }) {
     const a = f.date?.anchor ?? f.date?.from ?? (all.reduce((x, t) => (t.date > x ? t.date : x), '') || today);
     return { y: Number(a.slice(0, 4)), m: Number(a.slice(5, 7)) };
   });
+  const toggle = () => { // le focus suit le bouton, qui change de place
+    write('easyjournal.jopen', open ? '0' : '1'); setOpen(!open);
+    requestAnimationFrame(() => document.querySelector('[data-jtoggle]')?.focus({ preventScroll: true }));
+  };
   const setDate = (date) => setF({ ...f, date });
   const isOn = (kind, anchor) => f.date?.kind === kind && periodRange(kind, f.date.anchor).from === periodRange(kind, anchor).from;
   /** Choisit une période, ou l'enlève si elle est déjà choisie. */
@@ -50,11 +54,6 @@ export default function JournalFilters({ all, f, setF, settings }) {
 
   return (
     <section className="jf" aria-label="Filtres du journal">
-      <div className="jfactive" role="group" aria-label="Filtres actifs">
-        <button type="button" className="btn fold" aria-expanded={open} aria-controls="jf-all" onClick={() => { write('easyjournal.jopen', open ? '0' : '1'); setOpen(!open); }}><i aria-hidden="true">▾</i>{open ? 'Réduire' : 'Filtrer'}{!open && chips.length ? <b className="cnt">{chips.length}</b> : null}</button>
-        {chips.map((c) => <button key={c.key} type="button" className="fchip act" aria-label={`Retirer le filtre ${c.label}`} onClick={() => setF(c.next)}>{c.label}<span aria-hidden="true">×</span></button>)}
-        {chips.length > 0 && <button type="button" className="flink" onClick={() => setF(EMPTY_FILTER)}>Tout effacer</button>}
-      </div>
       {open && <div className="jfall" id="jf-all">
       <div className="jfbar">
         <button type="button" className="btn fold" aria-expanded={cal} aria-controls="jf-cal" onClick={() => { write('easyjournal.jcal', cal ? '0' : '1'); setCal(!cal); }}><i aria-hidden="true">▾</i>Calendrier</button>
@@ -75,6 +74,12 @@ export default function JournalFilters({ all, f, setF, settings }) {
         {canSave && naming !== null && <form className="fname" onSubmit={save}><input autoFocus maxLength={40} placeholder="Nom du filtre" aria-label="Nom du filtre" value={naming} onChange={(e) => setNaming(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setNaming(null)} /><button className="btn primary" disabled={!naming.trim()}>Enregistrer</button><button type="button" className="btn" onClick={() => setNaming(null)}>Annuler</button></form>}
       </div>
       </div>}
+      <div className="jfactive" role="group" aria-label="Filtres actifs">
+        {!open && <button type="button" className="btn fold" data-jtoggle aria-expanded="false" onClick={toggle}><i aria-hidden="true">▾</i>Filtrer{chips.length ? <b className="cnt">{chips.length}</b> : null}</button>}
+        {chips.map((c) => <button key={c.key} type="button" className="fchip act" aria-label={`Retirer le filtre ${c.label}`} onClick={() => setF(c.next)}>{c.label}<span aria-hidden="true">×</span></button>)}
+        {chips.length > 0 && <button type="button" className="flink" onClick={() => setF(EMPTY_FILTER)}>Tout effacer</button>}
+        {open && <button type="button" className="jfup" data-jtoggle aria-expanded="true" aria-controls="jf-all" aria-label="Replier les filtres" title="Replier les filtres" onClick={toggle}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 12l6-6 6 6M6 19l6-6 6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
+      </div>
     </section>
   );
 }
