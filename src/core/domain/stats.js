@@ -58,6 +58,30 @@ export function outcomeCurve(sorted) {
   return points;
 }
 
+/**
+ * Une courbe par paire, pour les comparer. Chaque courbe part de 0 (gain cumulé de la paire, sans le dépôt).
+ * @param {'money'|'pips'|'outcome'} kind ; tri : du meilleur total au moins bon.
+ */
+export function pairCurves(trades, settings, kind) {
+  const curve = { money: (l) => equityCurve(l, settings, 0), pips: pipsCurve, outcome: outcomeCurve }[kind];
+  const groups = new Map();
+  for (const t of sortTrades(trades)) {
+    if (!isCompleted(t) || !t.pair) continue;
+    if (!groups.has(t.pair)) groups.set(t.pair, []);
+    groups.get(t.pair).push(t);
+  }
+  return [...groups.entries()].map(([pair, list]) => {
+    const pts = curve(list);
+    const wins = list.filter((t) => t.result === 'Gagnant').length;
+    const losses = list.filter((t) => t.result === 'Perdant').length;
+    return {
+      pair, count: list.length, wins, losses, winRate: winRateOf(wins, losses),
+      total: pts.length ? pts[pts.length - 1].value : null,
+      points: pts.length ? [{ date: pts[0].date, value: 0 }, ...pts] : [],
+    };
+  }).sort((a, b) => (b.total ?? -Infinity) - (a.total ?? -Infinity) || a.pair.localeCompare(b.pair));
+}
+
 /** Plus forte baisse depuis un sommet. `base` sert au calcul du pourcentage. */
 export function maxDrawdown(points, base = 0) {
   if (points.length === 0) return null;

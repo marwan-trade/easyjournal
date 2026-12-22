@@ -31,7 +31,7 @@ export default function Journal({ state, onNew, onEdit }) {
 
   if (all.length === 0) return <Empty title="Ton journal est vide" text="Ajoute un trade, ou importe ton Excel depuis les paramètres." action="Ajouter un trade" onAction={onNew} importLink />;
   return (
-    <div className="card flat jcard" style={{ '--i': 0 }}>
+    <div className="jpage" style={{ '--i': 0 }}>
       <div className="jbar">
         <input type="search" className="grow" placeholder="Rechercher (notes, paire, tag…)" aria-label="Rechercher" value={f.q} onChange={set('q')} />
         <select aria-label="Paire" value={f.pair} onChange={set('pair')}><option value="">Toutes les paires</option>{pairs.map((p) => <option key={p}>{p}</option>)}</select>
@@ -59,7 +59,7 @@ export default function Journal({ state, onNew, onEdit }) {
               <div className="jc3 muted"><span>{pipsText(t)} pips{t.lots ? ` · lot ${t.lots}` : ''}{t.rr ? ` · RR 1:${formatNumber(t.rr, { digits: 2 })}` : ''}</span>{t.rulesFollowed !== undefined && t.rulesFollowed !== null && <span>{t.rulesFollowed ? '✔ Règles' : '✘ Règles'}</span>}{t.screenshot && <button type="button" className="shotbtn" aria-label={`Voir la capture du trade ${t.pair}`} onClick={(e) => { e.stopPropagation(); setShot(t); }}>▣</button>}</div>
             </div></li>); })}
         </ul>
-        <div className="tablewrap jscroll"><table className="jtable"><thead><tr><th>Date</th><th>Paire</th><th>Scénario</th><th>Sens</th><th>Timeframe</th><th>Résultat</th><th>Règles</th><th aria-label="Capture du graphique">Graphique</th><th>Notes</th><th className="num">RR</th><th className="num">Pips</th><th className="num">Lots</th><th className="num">Estimé</th><th className="num">Solde réel</th></tr></thead><tbody>
+        <div className="jfull"><table className="jtable"><thead><tr><th>Date</th><th>Paire</th><th>Scénario</th><th>Sens</th><th>Timeframe</th><th>Résultat</th><th>Règles</th><th aria-label="Capture du graphique">Graphique</th><th>Notes</th><th className="num">RR</th><th className="num">Pips</th><th className="num">Lots</th><th className="num">Estimé</th><th className="num">Solde réel</th></tr></thead><tbody>
           {rows.map((t) => { const p = effectivePnl(t, settings); return (
             <tr key={t.id} tabIndex={0} onClick={() => onEdit(t)} onKeyDown={(e) => e.key === 'Enter' && onEdit(t)}>
               <td>{shortDate(t.date)}</td><td>{t.pair}</td><td>{t.scenario || '—'}</td><td>{t.side || '—'}</td><td>{t.timeframe || '—'}</td>

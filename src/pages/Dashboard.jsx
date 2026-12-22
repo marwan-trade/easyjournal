@@ -6,6 +6,7 @@ import { effectivePnl, realBalance } from '../core/domain/money.js';
 import { money, signClass, formatNumber, formatPercent, shortDate } from '../format.js';
 import CountUp from '../components/CountUp.jsx';
 import LineChart from '../components/LineChart.jsx';
+import PairCharts from '../components/PairCharts.jsx';
 import { ResultPill, RateBars, Empty, pipsText } from '../components/shared.jsx';
 
 export default function Dashboard({ state, onNew, onEdit }) {
@@ -78,6 +79,7 @@ export default function Dashboard({ state, onNew, onEdit }) {
             </div></div>
           <LineChart key={tab} points={series.pts} formatY={series.fy} label={series.label} onSelect={onEdit} />
           <p className="chart-hint">Clique sur un point pour ouvrir le trade correspondant.</p>
+          <PairCharts trades={trades} settings={settings} kind={tab} formatY={tab === 'money' ? (v) => money(v, settings, { digits: 2, sign: true }) : series.fy} noDeposit={noDeposit} onSelect={onEdit} />
         </div>
       </section>
 

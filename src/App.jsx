@@ -21,7 +21,7 @@ import { backupDue, downloadBackup } from './components/backup.js';
 
 const ROUTES = [
   { path: '/', title: 'Tableau de bord', short: 'Accueil', icon: '▦', Page: Dashboard },
-  { path: '/trades', title: 'Journal', icon: '☰', Page: Journal },
+  { path: '/trades', title: 'Journal', icon: '☰', Page: Journal, wide: true },
   { path: '/analysis', title: 'Analyse', icon: '▥', Page: Analysis },
   { path: '/ideas', title: 'Idées', icon: '✦', Page: Ideas },
   { path: '/settings', title: 'Paramètres', short: 'Réglages', icon: '⚙', Page: Settings },
@@ -88,7 +88,7 @@ export default function App() {
           <div className="hint lbl">Raccourci : <kbd>n</kbd> = nouveau trade</div>
           <div className="sideuser"><ProfileMenu variant="side" name={state.settings.displayName} email={sync.email} signedIn={sync.signedIn} onSignOut={logout} onSignIn={leaveGuest} /></div>
         </aside>
-        <main id="main" tabIndex={-1}>
+        <main id="main" tabIndex={-1} className={route.wide ? 'wide' : undefined}>
           <div className="mobilebrand"><ProfileMenu variant="mobile" name={state.settings.displayName} email={sync.email} signedIn={sync.signedIn} onSignOut={logout} onSignIn={leaveGuest} /><a href="#/" className="mbrand" aria-label="EasyJournal : retour au tableau de bord"><Logo size={26} /><span>EasyJournal</span></a></div>
           {!((state.settings.initialCapital[mode] || 0) > 0) && <div className="remind" role="status"><span><b>Dépôt manquant.</b> Écris l'argent mis sur ton compte : sans lui, ton argent actuel et tes gains ne s'affichent pas.</span><button type="button" className="btn primary" onClick={() => { try { localStorage.removeItem('easyjournal.skipDeposit'); } catch { /* ignoré */ } setSkipDeposit(false); }}>Écrire mon dépôt</button></div>}
           {showBackup && <div className="remind" role="status"><span><b>Pense à sauvegarder.</b> Ta dernière sauvegarde date de plus d'une semaine (ou n'existe pas encore). Un fichier JSON garde tes trades et tes captures en lieu sûr.</span><span className="remact"><button type="button" className="btn primary" onClick={() => downloadBackup(state).then(() => bump((n) => n + 1))}>Sauvegarder maintenant</button><button type="button" className="btn" onClick={snooze}>Plus tard</button></span></div>}

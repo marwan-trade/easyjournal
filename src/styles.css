@@ -265,7 +265,6 @@ td.bal{color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
 .jstats dd small{font-size:.8rem;color:var(--muted)}
 .jnote:empty{display:none}
 .jnote{margin:4px 2px 0;font-size:.8rem}
-.jscroll{max-height:68vh;overflow:auto;margin-top:6px;border:1px solid var(--line);border-radius:12px}
 .jtable{margin:0;font-size:.84rem}
 .jtable th{position:sticky;top:0;z-index:2;background:#17130f;padding:9px 10px;font-size:.66rem}
 .jtable td{padding:8px 10px}
@@ -366,8 +365,7 @@ img,svg,video,canvas{max-width:100%}
   .jtable thead th:nth-child(3),.jtable thead th:nth-child(5),.jtable thead th:nth-child(7),.jtable thead th:nth-child(9),.jtable thead th:nth-child(10),.jtable thead th:nth-child(12),.jtable thead th:nth-child(8),.jtable thead th:nth-child(14),
   .jtable tbody td:nth-child(3),.jtable tbody td:nth-child(5),.jtable tbody td:nth-child(7),.jtable tbody td:nth-child(9),.jtable tbody td:nth-child(10),.jtable tbody td:nth-child(12),.jtable tbody td:nth-child(8),.jtable tbody td:nth-child(14){display:none}
   .jtable tfoot{display:none}
-  .jscroll{max-height:none}
-}
+  }
 @media(max-width:480px){.jtable{font-size:.76rem}.jtable th{padding:8px 4px;letter-spacing:.04em}.jtable td{padding:8px 4px}}
 @media(max-width:480px){.jtable thead th:nth-child(4),.jtable tbody td:nth-child(4){display:none}}
 /* Très petits écrans : l'en-tête (mode + Nouveau trade + profil) tient sur une ligne sans couper le texte */
@@ -486,5 +484,30 @@ a.brand:hover{opacity:.85}
 .jc1,.jc2,.jc3{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .jc1 b{font-size:1.05rem}.jc1 .muted{margin-right:auto}.jcp{font-weight:700;font-variant-numeric:tabular-nums}
 .jc2{font-size:.85rem}.jc3{font-size:.8rem}
-@media (max-width:700px){.jcards{display:grid}.jscroll{display:none}}
 .btn.social{padding:8px 10px;display:inline-flex;align-items:center}
+
+/* ===== Journal : tout l'espace de l'écran, sans boîte ni défilement interne ===== */
+main.wide{max-width:none;padding-left:clamp(14px,1.6vw,28px);padding-right:clamp(14px,1.6vw,28px)}
+.jpage{container-type:inline-size;min-width:0;animation:arise .5s backwards}
+.jfull{margin-top:10px}
+.jfull .jtable{width:100%;font-size:clamp(.8rem,.35rem + .62cqw,1rem)}
+.jfull .jtable th{font-size:.7rem;letter-spacing:.06em;padding:11px clamp(5px,.6cqw,14px)}
+.jfull .jtable td{padding:clamp(8px,.7cqw,13px) clamp(5px,.6cqw,14px)}
+.jfull .jtable td.notes{width:24%;max-width:0;min-width:90px}
+.jfull .jtable th:nth-child(9){min-width:90px}
+@container (max-width:1000px){.jcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}.jfull{display:none}}
+
+/* ===== Graphiques par paire (dépliables) ===== */
+.pairs{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.pairsbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}
+.pairsbar .btn{display:inline-flex;align-items:center;gap:8px}
+.pairsbar .btn i{font-style:normal;color:var(--gold);transition:transform .25s}
+.pairsbar .btn[aria-expanded="true"] i{transform:rotate(180deg)}
+.pairsbar label{display:inline-flex;align-items:center;gap:8px;font-size:.85rem;color:var(--muted);cursor:pointer}
+.pairsbar label input{width:auto;accent-color:var(--gold)}
+.pairgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin-top:14px}
+.paircard{min-width:0;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);animation:arise .4s backwards}
+.paircard header{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.paircard h3{margin:0;font-size:1.05rem;letter-spacing:.04em;color:var(--text);font-weight:600}
+.paircard header b{font-family:var(--serif);font-size:1.15rem;font-variant-numeric:tabular-nums}
+.zero{stroke:var(--muted);stroke-width:1;stroke-dasharray:4 4;opacity:.6}
