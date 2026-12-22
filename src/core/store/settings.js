@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS = {
   scenarios: ['Scénario 1', 'Scénario 2', 'Scénario 3', 'Scénario 4'],
   timeframes: ['3min BOS', '5min BOS', '15min BOS', '15min/5min BOS', '45min BOS', 'Pas de confirmation'],
   customFields: [], // [{ key, label, type: 'text'|'number'|'select', options: [] }]
+  savedFilters: [], // filtres du Journal enregistrés : [{ id, name, f }]
   lastBackupAt: 0, // horodatage de la dernière sauvegarde JSON
 };
 

@@ -1,26 +1,24 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { tradesOf } from '../store.js';
 import { effectivePnl, realBalance, realAmount } from '../core/domain/money.js';
 import { summarize } from '../core/domain/stats.js';
 import { money, signClass, shortDate, formatNumber } from '../format.js';
 import { ResultPill, Empty, pipsText } from '../components/shared.jsx';
 import ShotViewer from '../components/ShotViewer.jsx';
+import JournalFilters from '../components/JournalFilters.jsx';
+import { EMPTY_FILTER, applyFilter, normalizeFilter } from '../core/domain/filter.js';
 
-const EMPTY = { q: '', pair: '', scenario: '', result: '', from: '', to: '' };
+// Les filtres restent en place quand on change de page (jusqu'à la fermeture de l'onglet), séparément pour Réel et Backtest.
+const keyOf = (mode) => `easyjournal.jfilter.${mode}`;
+const load = (mode) => { try { return normalizeFilter(JSON.parse(sessionStorage.getItem(keyOf(mode)))); } catch { return EMPTY_FILTER; } };
 
 export default function Journal({ state, onNew, onEdit }) {
   const { settings } = state;
   const all = tradesOf(settings.mode);
-  const [f, setF] = useState(EMPTY);
+  const [f, setFilter] = useState(() => load(settings.mode));
+  const setF = (next) => { try { sessionStorage.setItem(keyOf(settings.mode), JSON.stringify(next)); } catch { /* ignoré */ } setFilter(next); };
   const [shot, setShot] = useState(null);
-  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const pairs = useMemo(() => [...new Set(all.map((t) => t.pair))].sort(), [all.length]);
-  const scenarios = useMemo(() => [...new Set(all.map((t) => t.scenario).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })), [all.length]);
-  const q = f.q.trim().toLowerCase();
-  const rows = all.filter((t) => (!f.pair || t.pair === f.pair) && (!f.scenario || t.scenario === f.scenario)
-    && (!f.result || (f.result === '__open' ? !t.result : t.result === f.result))
-    && (!f.from || t.date >= f.from) && (!f.to || t.date <= f.to)
-    && (!q || `${t.notes} ${t.tags.join(' ')} ${t.pair} ${t.timeframe} ${t.scenario}`.toLowerCase().includes(q)))
+  const rows = applyFilter(all, f)
     .sort((a, b) => (a.date === b.date ? b.createdAt - a.createdAt : a.date < b.date ? 1 : -1));
 
   // Colonne Solde : la valeur réelle que tu saisis pour chaque trade (comme dans l'Excel).
@@ -32,14 +30,7 @@ export default function Journal({ state, onNew, onEdit }) {
   if (all.length === 0) return <Empty title="Ton journal est vide" text="Ajoute un trade, ou importe ton Excel depuis les paramètres." action="Ajouter un trade" onAction={onNew} importLink />;
   return (
     <div className="jpage" style={{ '--i': 0 }}>
-      <div className="jbar">
-        <input type="search" className="grow" placeholder="Rechercher (notes, paire, tag…)" aria-label="Rechercher" value={f.q} onChange={set('q')} />
-        <select aria-label="Paire" value={f.pair} onChange={set('pair')}><option value="">Toutes les paires</option>{pairs.map((p) => <option key={p}>{p}</option>)}</select>
-        <select aria-label="Scénario" value={f.scenario} onChange={set('scenario')}><option value="">Tous les scénarios</option>{scenarios.map((p) => <option key={p}>{p}</option>)}</select>
-        <select aria-label="Résultat" value={f.result} onChange={set('result')}><option value="">Tous les résultats</option><option>Gagnant</option><option>Perdant</option><option>À égalité</option><option value="__open">En cours</option></select>
-        <span className="range"><input type="date" aria-label="Du" value={f.from} onChange={set('from')} /><i aria-hidden="true">→</i><input type="date" aria-label="Au" value={f.to} onChange={set('to')} /></span>
-        {JSON.stringify(f) !== JSON.stringify(EMPTY) && <button type="button" className="btn" onClick={() => setF(EMPTY)}>Réinitialiser</button>}
-      </div>
+      <JournalFilters all={all} f={f} setF={setF} settings={settings} />
       <dl className="jstats" aria-label="Totaux des trades affichés">
         <div><dt>Trades</dt><dd>{rows.length}<small> / {all.length}</small></dd></div>
         <div><dt>Gagnants</dt><dd className="win">{sum.wins}</dd></div>
@@ -50,7 +41,7 @@ export default function Journal({ state, onNew, onEdit }) {
         {!cap0 && sum.money.total !== null && <div><dt>Net</dt><dd className={signClass(sum.money.total)}>{money(sum.money.total, settings, { sign: true })}</dd></div>}
       </dl>
       <p className="muted jnote" aria-live="polite">{sum.open ? `${sum.open} en cours` : ''}{sum.open && sum.money.estimatedCount && !cap0 ? ' · ' : ''}{sum.money.estimatedCount && !cap0 ? `${sum.money.estimatedCount} montant(s) estimé(s) ≈` : ''}</p>
-      {rows.length === 0 ? <p className="muted" style={{ padding: '16px 0' }}>Aucun trade ne correspond à ces filtres. <button className="btn" onClick={() => setF(EMPTY)}>Réinitialiser</button></p> : (<>
+      {rows.length === 0 ? <p className="muted" style={{ padding: '16px 0' }}>Aucun trade ne correspond à ces filtres. <button className="btn" onClick={() => setF(EMPTY_FILTER)}>Réinitialiser</button></p> : (<>
         <ul className="jcards" aria-label="Trades">
           {rows.map((t) => { const p = effectivePnl(t, settings); const amt = cap0 || !p ? null : `${p.estimated ? '≈ ' : ''}${money(p.value, settings, { sign: true })}`; return (
             <li key={t.id}><div className="jcard" role="button" tabIndex={0} onClick={() => onEdit(t)} onKeyDown={(e) => e.key === 'Enter' && onEdit(t)}>
