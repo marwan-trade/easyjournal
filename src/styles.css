@@ -503,6 +503,7 @@ main.wide{max-width:none;padding-left:clamp(14px,1.6vw,28px);padding-right:clamp
 .zero{stroke:var(--muted);stroke-width:1;stroke-dasharray:4 4;opacity:.6}
 
 /* ===== Filtres du Journal ===== */
+.jfall{display:grid;gap:12px;min-width:0;animation:arise .25s backwards}
 .jf{display:grid;gap:12px;margin-bottom:14px}
 .jfbar,.jfsaved,.jfactive{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .jfbar input{flex:1 1 220px;width:auto;min-width:0;min-height:42px}

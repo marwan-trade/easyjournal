@@ -21,7 +21,8 @@ const iso = (y, m, d = 1) => `${y}-${String(m).padStart(2, '0')}-${String(d).pad
 
 export default function JournalFilters({ all, f, setF, settings }) {
   const today = todayISO();
-  const [cal, setCal] = useState(() => (read('easyjournal.jcal') ?? (window.innerWidth > 700 ? '1' : '0')) === '1');
+  const [open, setOpen] = useState(() => read('easyjournal.jopen') === '1'); // mini par défaut : une seule ligne
+  const [cal, setCal] = useState(() => read('easyjournal.jcal') !== '0');
   const [more, setMore] = useState(false);
   const [naming, setNaming] = useState(null); // null = fermé, sinon le nom en cours de saisie
   const [view, setView] = useState(() => { // mois affiché : celui du filtre, sinon celui du dernier trade
@@ -49,9 +50,15 @@ export default function JournalFilters({ all, f, setF, settings }) {
 
   return (
     <section className="jf" aria-label="Filtres du journal">
+      <div className="jfactive" role="group" aria-label="Filtres actifs">
+        <button type="button" className="btn fold" aria-expanded={open} aria-controls="jf-all" onClick={() => { write('easyjournal.jopen', open ? '0' : '1'); setOpen(!open); }}><i aria-hidden="true">▾</i>{open ? 'Réduire' : 'Filtrer'}{!open && chips.length ? <b className="cnt">{chips.length}</b> : null}</button>
+        {chips.map((c) => <button key={c.key} type="button" className="fchip act" aria-label={`Retirer le filtre ${c.label}`} onClick={() => setF(c.next)}>{c.label}<span aria-hidden="true">×</span></button>)}
+        {chips.length > 0 && <button type="button" className="flink" onClick={() => setF(EMPTY_FILTER)}>Tout effacer</button>}
+      </div>
+      {open && <div className="jfall" id="jf-all">
       <div className="jfbar">
         <button type="button" className="btn fold" aria-expanded={cal} aria-controls="jf-cal" onClick={() => { write('easyjournal.jcal', cal ? '0' : '1'); setCal(!cal); }}><i aria-hidden="true">▾</i>Calendrier</button>
-        <button type="button" className="btn fold" aria-expanded={more} aria-controls="jf-more" onClick={() => setMore(!more)}><i aria-hidden="true">▾</i>Filtres{extra ? <b className="cnt">{extra}</b> : null}</button>
+        <button type="button" className="btn fold" aria-expanded={more} aria-controls="jf-more" onClick={() => setMore(!more)}><i aria-hidden="true">▾</i>Plus de filtres{extra ? <b className="cnt">{extra}</b> : null}</button>
         <input type="search" placeholder="Rechercher (notes, paire, tag…)" aria-label="Rechercher" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
         <div className="seg sm" role="group" aria-label="Période rapide">{QUICK.map(([k, l]) => { const on = k ? isOn(k, today) : !f.date; return <button key={l} type="button" className={on ? 'on' : ''} aria-pressed={on} onClick={() => (k ? pick(k, today) : setDate(null))}>{l}</button>; })}</div>
       </div>
@@ -67,10 +74,6 @@ export default function JournalFilters({ all, f, setF, settings }) {
         {canSave && naming === null && <button type="button" className="fchip add" onClick={() => setNaming('')}>+ Enregistrer ce filtre</button>}
         {canSave && naming !== null && <form className="fname" onSubmit={save}><input autoFocus maxLength={40} placeholder="Nom du filtre" aria-label="Nom du filtre" value={naming} onChange={(e) => setNaming(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setNaming(null)} /><button className="btn primary" disabled={!naming.trim()}>Enregistrer</button><button type="button" className="btn" onClick={() => setNaming(null)}>Annuler</button></form>}
       </div>
-
-      {chips.length > 0 && <div className="jfactive" aria-label="Filtres actifs">
-        {chips.map((c) => <button key={c.key} type="button" className="fchip act" aria-label={`Retirer le filtre ${c.label}`} onClick={() => setF(c.next)}>{c.label}<span aria-hidden="true">×</span></button>)}
-        <button type="button" className="flink" onClick={() => setF(EMPTY_FILTER)}>Tout effacer</button>
       </div>}
     </section>
   );
