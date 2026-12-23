@@ -16,15 +16,16 @@ const listeners = new Set();
 const set = (patch) => { snap = { ...snap, ...patch }; listeners.forEach((f) => f()); };
 export const useSyncStatus = () => useSyncExternalStore((f) => { listeners.add(f); return () => listeners.delete(f); }, () => snap);
 
-let running = null; let again = false; let lastRev = -1; let timer = null;
+let running = null; let again = false; let againFull = false; let lastRev = -1; let timer = null;
 
-export async function syncNow() {
+/** `full` (par défaut) vérifie tout le compte ; l'envoi automatique après une saisie se contente d'une synchro rapide. */
+export async function syncNow({ full = true } = {}) {
   if (!client?.signedIn) return null;
-  if (running) { again = true; return running; }
+  if (running) { again = true; againFull ||= full; return running; }
   set({ status: 'syncing', error: '' });
   running = (async () => {
     try {
-      const r = await runSync({ client, adapter: syncAdapter() });
+      const r = await runSync({ client, adapter: syncAdapter(), full });
       lastRev = state.rev;
       if (r?.shotsError) set({ status: 'error', lastSyncAt: Date.now(), error: `Données synchronisées, mais pas les captures : ${r.shotsError}` });
       else set({ status: 'idle', lastSyncAt: Date.now(), error: '' });
@@ -35,13 +36,14 @@ export async function syncNow() {
       return null;
     } finally {
       running = null;
-      if (again) { again = false; schedule(300); }
+      if (again) { const f = againFull; again = false; againFull = false; schedule(300, f); }
     }
   })();
   return running;
 }
 
-function schedule(ms = 1500) { clearTimeout(timer); timer = setTimeout(syncNow, ms); }
+let timerFull = false;
+function schedule(ms = 1500, full = false) { clearTimeout(timer); timerFull ||= full; timer = setTimeout(() => { const f = timerFull; timerFull = false; syncNow({ full: f }); }, ms); }
 
 export async function signIn(email, password) {
   await client.signIn(email.trim(), password);

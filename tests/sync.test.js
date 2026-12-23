@@ -281,3 +281,33 @@ test('synchro de bout en bout : un téléphone neuf récupère les dépôts du P
   await sync(server, pc);
   assert.equal(pc.set.data.theme, 'dark'); assert.deepEqual(pc.set.data.initialCapital, { reel: 50, backtest: 200 });
 });
+
+/* --- vérification complète : rien ne doit rester bloqué sur un seul appareil --- */
+const DAY = 86400000;
+const syncAt = (server, dev, t, full) => runSync({ client: server, adapter: dev.adapter, now: () => t, full });
+test('synchro complète : des trades envoyés longtemps après leur saisie arrivent quand même sur le téléphone', async () => {
+  const srv = fakeServer(), pc = fakeDevice(), tel = fakeDevice();
+  await syncAt(srv, tel, 10 * DAY, true);              // le téléphone est à jour au jour 10
+  pc.edit('t1', { pair: 'USDJPY' }, 5 * DAY);          // saisi au jour 5 sur le PC, pas connecté
+  await syncAt(srv, pc, 11 * DAY, true);               // envoyé seulement au jour 11
+  await syncAt(srv, tel, 12 * DAY, false);
+  assert.equal(tel.trades.length, 0, 'défaut d\'origine : la synchro rapide ne le voit pas');
+  await syncAt(srv, tel, 12 * DAY, true);
+  assert.deepEqual(tel.trades.map((t) => t.id), ['t1']);
+});
+test('synchro complète : renvoie ce qui manque dans le cloud, sans ressusciter un trade supprimé', async () => {
+  const srv = fakeServer(), a = fakeDevice(), b = fakeDevice();
+  a.edit('gone', { pair: 'GBPJPY' }, DAY); await syncAt(srv, a, 2 * DAY, true); await syncAt(srv, b, 2 * DAY, true);
+  a.edit('old', { pair: 'CHFJPY' }, DAY);              // ancien trade jamais envoyé (date < dernier envoi)
+  await syncAt(srv, a, 3 * DAY, false); assert.equal(srv.tables.trades.has('old'), false);
+  b.remove('gone', 4 * DAY); await syncAt(srv, b, 4 * DAY, true);
+  await syncAt(srv, a, 5 * DAY, true); await syncAt(srv, b, 6 * DAY, true);
+  assert.deepEqual(a.trades.map((t) => t.id), ['old']); assert.deepEqual(b.trades.map((t) => t.id), ['old']);
+});
+test('changement de compte : tout est relu, et les trades de l\'autre compte ne sont pas envoyés', async () => {
+  const s1 = fakeServer(), s2 = fakeServer(), d = fakeDevice(), other = fakeDevice(); s2.user = { id: 'u2' };
+  d.edit('a1', { pair: 'USDJPY' }, DAY); await syncAt(s1, d, 10 * DAY, true);
+  other.edit('b1', { pair: 'GBPAUD' }, DAY); await syncAt(s2, other, 2 * DAY, true);
+  await syncAt(s2, d, 11 * DAY, false);
+  assert.ok(d.trades.some((t) => t.id === 'b1')); assert.equal(s2.tables.trades.has('a1'), false);
+});

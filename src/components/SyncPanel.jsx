@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useSyncStatus, syncNow, signIn, signUp, signOut } from '../sync.js';
+import { useStore } from '../store.js';
 import { toast } from './toast.jsx';
 
 const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "à l'instant" : m < 60 ? `il y a ${m} min` : `il y a ${Math.round(m / 60)} h`; };
@@ -7,6 +8,8 @@ const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 
 /** Compte et synchronisation entre appareils (Supabase). */
 export default function SyncPanel() {
   const s = useSyncStatus();
+  const { trades } = useStore();
+  const count = (m) => trades.filter((t) => t.mode === m).length;
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const [busy, setBusy] = useState(false);
@@ -51,6 +54,7 @@ export default function SyncPanel() {
         {s.status === 'syncing' ? '⟳ Synchronisation en cours…' : s.status === 'offline' ? '⚠ Hors ligne : tes modifications sont gardées et seront envoyées au retour de la connexion.'
           : s.status === 'error' ? null : s.lastSyncAt ? `✓ Synchronisé ${ago(s.lastSyncAt)}` : 'En attente de la première synchronisation…'}
       </p>
+      <p className="sub">Sur cet appareil : <b>{count('reel')}</b> trade(s) réels, <b>{count('backtest')}</b> trade(s) de backtest. Avec le même e-mail, tes autres appareils doivent afficher les mêmes nombres.</p>
       {s.status === 'error' && <p className="banner" role="alert">{s.error}</p>}
       <div className="row" style={{ marginTop: 10 }}>
         <button className="btn primary" disabled={s.status === 'syncing'} onClick={() => syncNow()}>Synchroniser maintenant</button>

@@ -186,7 +186,10 @@ export async function deleteTradesWhere(pred) {
 }
 
 /** Restauration complète depuis une sauvegarde JSON : remplace tout. */
-export async function restoreBackup({ trades, ideas, settings }) {
+export async function restoreBackup({ trades: rawTrades, ideas: rawIdeas, settings }) {
+  // Restaurer est une modification récente : sans cette date, la synchro garderait l'ancienne version (ou la suppression) du cloud.
+  const now = Date.now();
+  const trades = rawTrades.map((t) => ({ ...t, updatedAt: now })); const ideas = rawIdeas.map((i) => ({ ...i, updatedAt: now }));
   const keepT = new Set(trades.map((t) => t.id)); const keepI = new Set(ideas.map((i) => i.id));
   const goneT = state.trades.filter((t) => !keepT.has(t.id)).map((t) => t.id);
   const goneI = state.ideas.filter((i) => !keepI.has(i.id)).map((i) => i.id);

@@ -48,20 +48,31 @@ export function planMerge({ local, tombstones, remote }) {
 
 /**
  * Un cycle complet : récupérer, fusionner, envoyer.
- * @param {{client: object, adapter: object, now?: () => number}} o
+ * `full` : relit TOUT le compte et renvoie tout ce qui y manque. La synchro rapide se fie à la date de modification :
+ * un trade envoyé bien après sa saisie (hors ligne, non connecté) lui échappe. `full` rattrape ces cas.
+ * @param {{client: object, adapter: object, now?: () => number, full?: boolean}} o
  * @returns {{pulled:number, removed:number, pushed:number}}
  */
-export async function runSync({ client, adapter, now = Date.now }) {
+export async function runSync({ client, adapter, now = Date.now, full = false }) {
   const started = now();
   const meta = (await adapter.getMeta('sync')) ?? { lastPush: 0, lastPull: 0 };
+  const otherAccount = Boolean(meta.uid && client.user?.id && meta.uid !== client.user.id);
+  const all = full || otherAccount;
   const local = { trades: adapter.trades().filter((t) => !isDemoId(t.id)), ideas: adapter.ideas(), settings: adapter.settings() };
   const tombstones = await adapter.tombstones();
 
   // 1. Récupérer (fenêtre de 24 h de marge : tolère les horloges décalées, la fusion est idempotente)
-  const since = Math.max(0, meta.lastPull - 86400000);
+  const since = all ? 0 : Math.max(0, meta.lastPull - 86400000);
   const remote = { trades: await client.pull('trades', since), ideas: await client.pull('ideas', since), settings: await client.pullSettings() };
   const plan = planMerge({ local, tombstones, remote });
   await adapter.applyRemote(plan.apply);
+  // Vérification complète : ce qui existe ici mais pas du tout dans le compte est renvoyé (jamais vers un autre compte).
+  if (full && !otherAccount) {
+    for (const kind of ['trades', 'ideas']) {
+      const known = new Set(remote[kind].map((r) => r.id));
+      for (const x of local[kind]) if (!known.has(x.id)) plan.push[kind].add(x.id);
+    }
+  }
 
   // 1 bis. Captures : télécharger celles qui manquent sur cet appareil (les erreurs n'empêchent pas la synchro des données)
   const shotMeta = (await adapter.getMeta('shots')) ?? { up: {}, want: {} };
@@ -128,7 +139,7 @@ export async function runSync({ client, adapter, now = Date.now }) {
   for (const id of removedShots) delete shotMeta.up[upKey(id)];
   await adapter.setMeta('shots', { up: shotMeta.up, want });
 
-  await adapter.setMeta('sync', { lastPush: started, lastPull: started });
+  await adapter.setMeta('sync', { lastPush: started, lastPull: started, uid: client.user?.id });
   return { pulled: plan.apply.trades.upsert.length + plan.apply.ideas.upsert.length,
     removed: plan.apply.trades.remove.length + plan.apply.ideas.remove.length,
     pushed: tradeRows.length + ideaRows.length + tombRows('trades').length + tombRows('ideas').length,

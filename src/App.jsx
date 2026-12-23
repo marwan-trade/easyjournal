@@ -13,7 +13,7 @@ import TradeDetail from './components/TradeDetail.jsx';
 import AuthPage from './components/AuthPage.jsx';
 import DepositGate from './components/DepositGate.jsx';
 import ProfileMenu from './components/ProfileMenu.jsx';
-import { startAutoSync, useSyncStatus, signOut } from './sync.js';
+import { startAutoSync, syncNow, useSyncStatus, signOut } from './sync.js';
 import { parseRecoveryHash } from './core/sync/client.js';
 import { MODE_LABELS } from './core/domain/trade.js';
 import { applyTheme } from './theme.js';
@@ -56,6 +56,8 @@ export default function App() {
   const continueAsGuest = () => { try { localStorage.setItem('easyjournal.guest', '1'); } catch { /* ignoré */ } setGuest(true); };
 
   useEffect(() => { init().then(() => startAutoSync()).catch((e) => { console.error(e); setErr(e.message); }); }, []);
+  // Connecté : le mode invité est oublié. Si la session expire, l'écran de connexion revient au lieu de vieilles données.
+  useEffect(() => { if (sync.signedIn && guest) leaveGuest(); }, [sync.signedIn, guest]);
   const openNew = useCallback(() => setForm({ trade: null }), []);
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !document.querySelector('dialog[open]')) { e.preventDefault(); openNew(); } };
@@ -91,6 +93,7 @@ export default function App() {
         <main id="main" tabIndex={-1} className={route.wide ? 'wide' : undefined}>
           <div className="mobilebrand"><ProfileMenu variant="mobile" name={state.settings.displayName} email={sync.email} signedIn={sync.signedIn} onSignOut={logout} onSignIn={leaveGuest} /><a href="#/" className="mbrand" aria-label="EasyJournal : retour au tableau de bord"><Logo size={26} /><span>EasyJournal</span></a></div>
           {!((state.settings.initialCapital[mode] || 0) > 0) && <div className="remind" role="status"><span><b>Dépôt manquant.</b> Écris l'argent mis sur ton compte : sans lui, ton argent actuel et tes gains ne s'affichent pas.</span><button type="button" className="btn primary" onClick={() => { try { localStorage.removeItem('easyjournal.skipDeposit'); } catch { /* ignoré */ } setSkipDeposit(false); }}>Écrire mon dépôt</button></div>}
+          {sync.signedIn && sync.status === 'error' && <div className="remind" role="alert"><span><b>Synchronisation en échec.</b> {sync.error} Tes trades restent enregistrés sur cet appareil.</span><button type="button" className="btn primary" onClick={() => syncNow()}>Réessayer</button></div>}
           {showBackup && <div className="remind" role="status"><span><b>Pense à sauvegarder.</b> Ta dernière sauvegarde date de plus d'une semaine (ou n'existe pas encore). Un fichier JSON garde tes trades et tes captures en lieu sûr.</span><span className="remact"><button type="button" className="btn primary" onClick={() => downloadBackup(state).then(() => bump((n) => n + 1))}>Sauvegarder maintenant</button><button type="button" className="btn" onClick={snooze}>Plus tard</button></span></div>}
           <header className="top">
             <div className="tl"><button type="button" className="navtoggle" onClick={toggleNav} aria-expanded={navOpen} aria-controls="main-nav" aria-label={navOpen ? 'Fermer le menu' : 'Ouvrir le menu'} title={navOpen ? 'Fermer le menu' : 'Ouvrir le menu'}>{navOpen ? '«' : '»'}</button><h1><small>{state.settings.backtest ? `Mode ${MODE_LABELS[mode]} · ` : ''}{state.settings.currency}</small>{route.title}</h1></div>
