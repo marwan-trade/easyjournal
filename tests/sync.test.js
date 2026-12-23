@@ -15,7 +15,12 @@ function fakeServer() {
     uploadShot: async function (id, bytes, mime) { if (this.failShots) throw new SyncError('http', 'stockage KO'); this.shots.set(id, { bytes, mime }); },
     downloadShot: async function (id) { if (this.failShots) throw new SyncError('http', 'stockage KO'); return this.shots.get(id) ?? null; },
     deleteShot: async function (id) { this.shots.delete(id); },
-    upsert: async (t, rows, onConflict) => { for (const r of rows) { if (t === 'user_settings') settings = { data: r.data, updated_at: r.updated_at }; else tables[t].set(r.id, { ...r }); } },
+    upsert: async (t, rows, onConflict) => {
+      // Mêmes refus que le vrai serveur (PostgREST / Postgres) pour un envoi groupé.
+      if (new Set(rows.map((r) => Object.keys(r).sort().join())).size > 1) throw new SyncError('http', 'All object keys must match');
+      if (t !== 'user_settings' && new Set(rows.map((r) => r.id)).size < rows.length) throw new SyncError('http', 'ON CONFLICT DO UPDATE command cannot affect row a second time');
+      if (rows.some((r) => !Number.isInteger(r.updated_at))) throw new SyncError('http', 'invalid input syntax for type bigint');
+      for (const r of rows) { if (t === 'user_settings') settings = { data: r.data, updated_at: r.updated_at }; else tables[t].set(r.id, { ...r }); } },
   };
 }
 /* --- faux appareil : même interface que syncAdapter() --- */
@@ -310,4 +315,23 @@ test('changement de compte : tout est relu, et les trades de l\'autre compte ne 
   other.edit('b1', { pair: 'GBPAUD' }, DAY); await syncAt(s2, other, 2 * DAY, true);
   await syncAt(s2, d, 11 * DAY, false);
   assert.ok(d.trades.some((t) => t.id === 'b1')); assert.equal(s2.tables.trades.has('a1'), false);
+});
+
+test('envoi : trades et suppressions en même temps (ex. import Excel « remplacer »)', async () => {
+  const srv = fakeServer(), pc = fakeDevice(), tel = fakeDevice();
+  pc.edit('n1', { mode: 'backtest', date: '2026-12-01', pair: 'USDJPY' }, 2 * DAY); pc.tomb.trades.old1 = 2 * DAY;
+  await syncAt(srv, pc, 3 * DAY, true); await syncAt(srv, tel, 4 * DAY, true);
+  assert.deepEqual(tel.trades.map((t) => t.id), ['n1']);
+});
+test('envoi : un trade supprimé puis restauré reste vivant partout', async () => {
+  const srv = fakeServer(), pc = fakeDevice(), tel = fakeDevice();
+  pc.edit('r1', { pair: 'USDJPY' }, 3 * DAY); pc.tomb.trades.r1 = 2 * DAY;
+  await syncAt(srv, pc, 4 * DAY, true); await syncAt(srv, tel, 5 * DAY, true);
+  assert.equal(srv.tables.trades.get('r1').deleted, false); assert.equal(tel.trades.length, 1);
+});
+test('envoi : une date à virgule (ancien import) ne bloque pas tout', async () => {
+  const srv = fakeServer(), pc = fakeDevice(), tel = fakeDevice();
+  pc.edit('f1', { pair: 'CHFJPY' }, 2 * DAY + 0.5);
+  await syncAt(srv, pc, 3 * DAY, true); await syncAt(srv, tel, 4 * DAY, true);
+  assert.equal(tel.trades.length, 1);
 });

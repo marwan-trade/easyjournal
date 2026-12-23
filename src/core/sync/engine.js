@@ -7,7 +7,7 @@
 import { shotKey, parseDataUrl, toDataUrl } from './shots.js';
 import { mergeSettingSets, sameSettingSets } from '../store/settings.js';
 
-const at = (x) => Number(x?.updatedAt ?? x?.createdAt ?? 0);
+const at = (x) => Math.ceil(Number(x?.updatedAt ?? x?.createdAt ?? 0)) || 0; // entier : la colonne updated_at est un bigint
 export const isDemoId = (id) => String(id).startsWith('demo-');
 /** La capture elle-même va dans Supabase Storage (trop lourde pour la table) : la ligne du trade n'en garde que l'empreinte (shotKey). */
 const forCloud = (t, fallbackKey = '') => { const { screenshot, ...rest } = t; return { ...rest, shotKey: shotKey(screenshot) || fallbackKey }; };
@@ -120,13 +120,17 @@ export async function runSync({ client, adapter, now = Date.now, full = false })
     .map((t) => ({ id: t.id, mode: t.mode, date: t.date, data: forCloud(t, fallbackKeys[t.id] ?? ''), updated_at: uploaded[t.id] ? Math.max(at(t), started) : at(t), deleted: false }));
   const ideaRows = local.ideas.filter((i) => at(i) >= cut || plan.push.ideas.has(i.id))
     .map((i) => ({ id: i.id, data: i, updated_at: at(i), deleted: false }));
+  // Un élément encore vivant ici (restauré) n'est jamais envoyé comme supprimé.
+  const alive = { trades: new Set(nowLocal.map((t) => t.id)), ideas: new Set(adapter.ideas().map((i) => i.id)) };
   const tombRows = (kind) => Object.entries(tombstones[kind] ?? {})
-    .filter(([id, ts]) => !isDemoId(id) && (ts >= cut || plan.push.tombs[kind].has(id)))
-    .map(([id, ts]) => ({ id, data: {}, updated_at: ts, deleted: true }));
-  await client.upsert('trades', [...tradeRows, ...tombRows('trades')]);
-  await client.upsert('ideas', [...ideaRows, ...tombRows('ideas')]);
+    .filter(([id, ts]) => !isDemoId(id) && !alive[kind].has(id) && (ts >= cut || plan.push.tombs[kind].has(id)))
+    .map(([id, ts]) => ({ id, data: {}, updated_at: Math.ceil(ts), deleted: true }));
+  // Envois séparés : le serveur refuse un lot dont les lignes n'ont pas toutes les mêmes colonnes.
+  // Les trades partent d'abord : un souci sur les suppressions ne doit jamais les bloquer.
+  await client.upsert('trades', tradeRows); await client.upsert('ideas', ideaRows);
+  await client.upsert('trades', tombRows('trades')); await client.upsert('ideas', tombRows('ideas'));
   const ls = adapter.settings();
-  if (plan.push.settings || (ls.at ?? 0) >= cut) await client.upsert('user_settings', [{ data: { ...ls.data, _keyAt: ls.keyAt ?? {} }, updated_at: Math.max(ls.at || 0, started) }], 'user_id');
+  if (plan.push.settings || (ls.at ?? 0) >= cut) await client.upsert('user_settings', [{ data: { ...ls.data, _keyAt: ls.keyAt ?? {} }, updated_at: Math.ceil(Math.max(ls.at || 0, started)) }], 'user_id');
 
   // Captures des trades supprimés : on les efface aussi du stockage.
   if (client.deleteShot) {
